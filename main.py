@@ -29,38 +29,83 @@ from aiogram.types import (
     ReplyKeyboardRemove,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from dotenv import load_dotenv
 
-load_dotenv()
+# Бот не использует python-dotenv: все настройки берутся из переменных окружения.
+def env_str(name: str, default: str = "") -> str:
+    return (os.getenv(name) or default).strip()
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "8393263958:AAG9O2jEkxh86jaJSgKBk1AA86XHoh1BCxs")
-ADMIN_ID = int(os.getenv("ADMIN_ID", "6954213997"))
-DB_PATH = Path(os.getenv("DB_PATH", "service_bot.db"))
-EXPORTS_DIR = Path(os.getenv("EXPORTS_DIR", "exports"))
 
-BUSINESS_NAME = os.getenv("BUSINESS_NAME", "Maison Premium")
-BUSINESS_CITY = os.getenv("BUSINESS_CITY", "Алматы")
-BUSINESS_ADDRESS = os.getenv("BUSINESS_ADDRESS", "Укажите адрес")
-BUSINESS_PHONE = os.getenv("BUSINESS_PHONE", "+7 700 000 00 00")
-BUSINESS_TELEGRAM = os.getenv("BUSINESS_TELEGRAM", "@your_username")
-BUSINESS_INSTAGRAM = os.getenv("BUSINESS_INSTAGRAM", "@your_instagram")
-WORKING_HOURS = os.getenv("WORKING_HOURS", "Ежедневно с 10:00 до 20:00")
-PREPAYMENT_INFO = os.getenv("PREPAYMENT_INFO", "По договоренности")
-CANCELLATION_INFO = os.getenv("CANCELLATION_INFO", "Минимум за 2 часа")
-GOOGLE_MAPS_LINK = os.getenv("GOOGLE_MAPS_LINK", "https://maps.google.com")
+def env_int(name: str, default: int = 0) -> int:
+    raw = (os.getenv(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
 
-WELCOME_PHOTO_URL = os.getenv("WELCOME_PHOTO_URL", "")
-SEND_WELCOME_BANNER = os.getenv("SEND_WELCOME_BANNER", "true").lower() == "true"
-BRAND_TAGLINE = os.getenv("BRAND_TAGLINE", "Премиальный сервис нового уровня")
-BRAND_TONE = os.getenv("BRAND_TONE", "Эстетика • Удобство • Скорость")
-THEME_ICON = os.getenv("THEME_ICON", "💎")
 
-PAYMENTS_ENABLED = os.getenv("PAYMENTS_ENABLED", "false").lower() == "true"
-PAYMENT_PROVIDER_TOKEN = os.getenv("PAYMENT_PROVIDER_TOKEN", "")
-PAYMENT_CURRENCY = os.getenv("PAYMENT_CURRENCY", "KZT")
+def env_bool(name: str, default: bool = False) -> bool:
+    raw = (os.getenv(name) or "").strip().lower()
+    if not raw:
+        return default
+    return raw in {"1", "true", "yes", "y", "on"}
 
-REMINDER_CHECK_INTERVAL = int(os.getenv("REMINDER_CHECK_INTERVAL", "60"))
-REMINDER_BEFORE_MINUTES = int(os.getenv("REMINDER_BEFORE_MINUTES", "60"))
+
+def normalize_handle(value: str) -> str:
+    return value.strip()
+
+
+def telegram_url(value: str) -> str:
+    value = value.strip()
+    if not value:
+        return ""
+    if value.startswith("http://") or value.startswith("https://"):
+        return value
+    if value.startswith("@"):
+        return f"https://t.me/{value[1:]}"
+    return f"https://t.me/{value}"
+
+
+def instagram_url(value: str) -> str:
+    value = value.strip()
+    if not value:
+        return ""
+    if value.startswith("http://") or value.startswith("https://"):
+        return value
+    if value.startswith("@"):
+        return f"https://instagram.com/{value[1:]}"
+    return f"https://instagram.com/{value}"
+
+
+BOT_TOKEN = env_str("BOT_TOKEN")
+ADMIN_ID = env_int("ADMIN_ID", 0)
+DB_PATH = Path(env_str("DB_PATH", "service_bot.db"))
+EXPORTS_DIR = Path(env_str("EXPORTS_DIR", "exports"))
+
+BUSINESS_NAME = env_str("BUSINESS_NAME", "Maison Premium")
+BUSINESS_CITY = env_str("BUSINESS_CITY", "Алматы")
+BUSINESS_ADDRESS = env_str("BUSINESS_ADDRESS", "Укажите адрес")
+BUSINESS_PHONE = env_str("BUSINESS_PHONE", "+7 700 000 00 00")
+BUSINESS_TELEGRAM = normalize_handle(env_str("BUSINESS_TELEGRAM", "@your_username"))
+BUSINESS_INSTAGRAM = normalize_handle(env_str("BUSINESS_INSTAGRAM", "@your_instagram"))
+WORKING_HOURS = env_str("WORKING_HOURS", "Ежедневно с 10:00 до 20:00")
+PREPAYMENT_INFO = env_str("PREPAYMENT_INFO", "По договоренности")
+CANCELLATION_INFO = env_str("CANCELLATION_INFO", "Минимум за 2 часа")
+GOOGLE_MAPS_LINK = env_str("GOOGLE_MAPS_LINK", "https://maps.google.com")
+
+WELCOME_PHOTO_URL = env_str("WELCOME_PHOTO_URL")
+SEND_WELCOME_BANNER = env_bool("SEND_WELCOME_BANNER", True)
+BRAND_TAGLINE = env_str("BRAND_TAGLINE", "Премиальный сервис нового уровня")
+BRAND_TONE = env_str("BRAND_TONE", "Эстетика • Удобство • Скорость")
+THEME_ICON = env_str("THEME_ICON", "💎")
+
+PAYMENTS_ENABLED = env_bool("PAYMENTS_ENABLED", False)
+PAYMENT_PROVIDER_TOKEN = env_str("PAYMENT_PROVIDER_TOKEN")
+PAYMENT_CURRENCY = env_str("PAYMENT_CURRENCY", "KZT")
+
+REMINDER_CHECK_INTERVAL = env_int("REMINDER_CHECK_INTERVAL", 60)
+REMINDER_BEFORE_MINUTES = env_int("REMINDER_BEFORE_MINUTES", 60)
 
 WELCOME_TEXT = (
     f"<b>{THEME_ICON} {BUSINESS_NAME}</b>\n"
@@ -710,7 +755,7 @@ async def reminder_worker(bot: Bot) -> None:
 
 async def main() -> None:
     if not BOT_TOKEN:
-        raise ValueError("Укажите BOT_TOKEN в .env или переменных окружения.")
+        raise ValueError("Укажите BOT_TOKEN в переменных окружения хостинга или в локальном окружении перед запуском.")
 
     init_db()
     logging.basicConfig(level=logging.INFO)
@@ -905,10 +950,12 @@ async def main() -> None:
     @dp.callback_query(F.data == "menu_contacts")
     async def show_contacts(callback: CallbackQuery) -> None:
         builder = InlineKeyboardBuilder()
-        if BUSINESS_TELEGRAM.startswith("@"):
-            builder.button(text="💬 Telegram", url=f"https://t.me/{BUSINESS_TELEGRAM[1:]}")
-        if BUSINESS_INSTAGRAM.startswith("@"):
-            builder.button(text="📸 Instagram", url=f"https://instagram.com/{BUSINESS_INSTAGRAM[1:]}")
+        tg_url = telegram_url(BUSINESS_TELEGRAM)
+        ig_url = instagram_url(BUSINESS_INSTAGRAM)
+        if tg_url:
+            builder.button(text="💬 Telegram", url=tg_url)
+        if ig_url:
+            builder.button(text="📸 Instagram", url=ig_url)
         if GOOGLE_MAPS_LINK.startswith("http"):
             builder.button(text="🗺 Открыть карту", url=GOOGLE_MAPS_LINK)
         builder.button(text="🏠 Главное меню", callback_data="back_main")
